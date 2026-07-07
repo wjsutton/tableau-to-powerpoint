@@ -1,0 +1,23 @@
+{
+  "name": "tableau-to-powerpoint",
+  "version": "0.2.0",
+  "description": "Turn Tableau dashboards and views into native, editable PowerPoint charts. Bundles the official Tableau MCP server with companion tools (resolve-view-url, get-dashboard-structure) and a workflow skill that generates the .pptx.",
+  "author": {
+    "name": "Will Sutton",
+    "url": "https://github.com/wjsutton"
+  },
+  "homepage": "https://github.com/wjsutton/tableau-to-powerpoint",
+  "repository": "https://github.com/wjsutton/tableau-to-powerpoint",
+  "license": "Apache-2.0",
+  "keywords": [
+    "tableau",
+    "powerpoint",
+    "pptx",
+    "mcp",
+    "dashboard",
+    "charts",
+    "export"
+  ],
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json"
+}

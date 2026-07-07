@@ -1,0 +1,15 @@
+{
+  "name": "tableau-to-powerpoint",
+  "description": "Tools for turning Tableau dashboards and views into native, editable PowerPoint decks from inside Claude.",
+  "owner": {
+    "name": "Will Sutton",
+    "url": "https://github.com/wjsutton"
+  },
+  "plugins": [
+    {
+      "name": "tableau-to-powerpoint",
+      "source": "./",
+      "description": "Turn Tableau dashboards into native, editable PowerPoint charts."
+    }
+  ]
+}

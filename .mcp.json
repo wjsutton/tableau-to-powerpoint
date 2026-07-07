@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "tableau": {
+      "command": "npx",
+      "args": ["-y", "@tableau/mcp-server@latest"],
+      "env": {
+        "SERVER": "${TABLEAU_SERVER}",
+        "SITE_NAME": "${TABLEAU_SITE_NAME:-}",
+        "AUTH": "pat",
+        "PAT_NAME": "${TABLEAU_PAT_NAME:-}",
+        "PAT_VALUE": "${TABLEAU_PAT_VALUE:-}"
+      }
+    },
+    "tableau-powerpoint": {
+      "command": "npx",
+      "args": ["-y", "@wjsutton/tableau-powerpoint-tools@latest"],
+      "env": {
+        "SERVER": "${TABLEAU_SERVER}",
+        "SITE_NAME": "${TABLEAU_SITE_NAME:-}",
+        "AUTH": "pat",
+        "PAT_NAME": "${TABLEAU_PAT_NAME:-}",
+        "PAT_VALUE": "${TABLEAU_PAT_VALUE:-}"
+      }
+    }
+  }
+}

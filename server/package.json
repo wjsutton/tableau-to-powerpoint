@@ -1,0 +1,42 @@
+{
+  "name": "@wjsutton/tableau-powerpoint-tools",
+  "version": "0.2.0",
+  "description": "Companion MCP server for Tableau-to-PowerPoint workflows: resolve-view-url and get-dashboard-structure, alongside the official Tableau MCP server.",
+  "license": "Apache-2.0",
+  "author": "Will Sutton",
+  "homepage": "https://github.com/wjsutton/tableau-to-powerpoint",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wjsutton/tableau-to-powerpoint.git",
+    "directory": "server"
+  },
+  "type": "module",
+  "bin": {
+    "tableau-powerpoint-tools": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "server.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "npm run build && node test/smoke.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "fast-xml-parser": "^4.4.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0"
+  },
+  "keywords": ["tableau", "powerpoint", "pptx", "mcp", "model-context-protocol"]
+}

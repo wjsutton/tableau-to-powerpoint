@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<workbook source-build='2024.2.0' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <datasources>
+    <datasource caption='Superstore' inline='true' name='federated.abc123' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='superstore' name='textscan.def456'>
+            <connection class='textscan' directory='/data' filename='superstore.csv' />
+          </named-connection>
+        </named-connections>
+      </connection>
+      <column caption='Sales' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+      <column caption='Profit' datatype='real' name='[Profit]' role='measure' type='quantitative' />
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+      <column caption='Profit Ratio' datatype='real' name='[Calculation_123]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Profit])/SUM([Sales])' />
+      </column>
+      <column caption='Adjusted Ratio' datatype='real' name='[Calculation_456]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='[Calculation_123] * 100' />
+      </column>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Sales by Region'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Superstore' name='federated.abc123' />
+          </datasources>
+          <datasource-dependencies datasource='federated.abc123'>
+            <column caption='Sales' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <filter class='categorical' column='[federated.abc123].[none:Region:nk]'>
+            <groupfilter function='member' level='[none:Region:nk]' member='&quot;West&quot;' />
+          </filter>
+        </view>
+      </table>
+      <panes>
+        <pane>
+          <mark class='Bar' />
+        </pane>
+      </panes>
+      <rows>[federated.abc123].[none:Region:nk]</rows>
+      <cols>[federated.abc123].[sum:Sales:qk]</cols>
+    </worksheet>
+    <worksheet name='Profit Trend'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Superstore' name='federated.abc123' />
+          </datasources>
+          <datasource-dependencies datasource='federated.abc123'>
+            <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+            <column caption='Adjusted Ratio' datatype='real' name='[Calculation_456]' role='measure' type='quantitative'>
+              <calculation class='tableau' formula='[Calculation_123] * 100' />
+            </column>
+            <column-instance column='[Order Date]' derivation='Month-Trunc' name='[tmn:Order Date:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Calculation_456]' derivation='User' name='[usr:Calculation_456:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+        </view>
+      </table>
+      <panes>
+        <pane>
+          <mark class='Automatic' />
+        </pane>
+      </panes>
+      <rows>[federated.abc123].[usr:Calculation_456:qk]</rows>
+      <cols>[federated.abc123].[tmn:Order Date:qk]</cols>
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Overview'>
+      <style />
+      <size maxheight='900' maxwidth='1600' minheight='900' minwidth='1600' />
+      <zones>
+        <zone h='100000' id='1' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='8000' id='2' type-v2='title' w='100000' x='0' y='0'>
+            <formatted-text>
+              <run bold='true' fontsize='18'>Quarterly Performance Overview</run>
+            </formatted-text>
+          </zone>
+          <zone h='46000' id='3' name='Sales by Region' w='50000' x='0' y='8000' />
+          <zone h='46000' id='4' name='Profit Trend' w='50000' x='50000' y='8000' />
+          <zone h='6000' id='5' type-v2='text' w='100000' x='0' y='54000'>
+            <formatted-text>
+              <run fontsize='10'>West region only — filtered view</run>
+            </formatted-text>
+          </zone>
+          <zone h='40000' id='6' param='[federated.abc123].[none:Region:nk]' type-v2='filter' w='10000' x='90000' y='60000' />
+        </zone>
+      </zones>
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='dashboard' name='Overview' />
+  </windows>
+</workbook>
