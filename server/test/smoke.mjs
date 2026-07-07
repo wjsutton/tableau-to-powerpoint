@@ -16,7 +16,7 @@
  */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -72,9 +72,9 @@ if (!existsSync(serverEntry)) {
 // ---------------------------------------------------------------------------
 // 2. Offline parser checks
 // ---------------------------------------------------------------------------
-const { parseViewUrl } = await import(join(here, "..", "dist", "lib", "viewUrl.js"));
-const { parseTwb, resolveFormula } = await import(join(here, "..", "dist", "lib", "twb.js"));
-const { chartTypeHint, buildRecipe } = await import(join(here, "..", "dist", "lib", "recipe.js"));
+const { parseViewUrl } = await import(pathToFileURL(join(here, "..", "dist", "lib", "viewUrl.js")).href);
+const { parseTwb, resolveFormula } = await import(pathToFileURL(join(here, "..", "dist", "lib", "twb.js")).href);
+const { chartTypeHint, buildRecipe } = await import(pathToFileURL(join(here, "..", "dist", "lib", "recipe.js")).href);
 
 // URL shapes
 {
@@ -165,7 +165,7 @@ const twb = parseTwb(readFileSync(join(here, "fixtures", "sample.twb"), "utf8"))
 // 3. Auth strategies (offline — JWTs are built and decoded, never sent)
 // ---------------------------------------------------------------------------
 const { buildSignInCredentials, JWT_SCOPES } = await import(
-  join(here, "..", "dist", "lib", "auth.js")
+  pathToFileURL(join(here, "..", "dist", "lib", "auth.js")).href
 );
 const decode = (jwt, i) => JSON.parse(Buffer.from(jwt.split(".")[i], "base64url").toString());
 

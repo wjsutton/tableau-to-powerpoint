@@ -4,4 +4,7 @@ dist/
 .DS_Store
 *.pptx
 .env
-.claude/
+
+# Ship the credentials placeholder, keep personal/local files private
+.claude/*
+!.claude/settings.json

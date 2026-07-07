@@ -1,0 +1,8 @@
+{
+  "env": {
+    "TABLEAU_SERVER": "https://your-tableau-server.example.com",
+    "TABLEAU_SITE_NAME": "YourSiteName",
+    "TABLEAU_PAT_NAME": "pat-token-name",
+    "TABLEAU_PAT_VALUE": "PASTE-YOUR-PAT-SECRET-HERE"
+  }
+}

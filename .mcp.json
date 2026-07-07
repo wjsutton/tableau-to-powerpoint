@@ -8,7 +8,8 @@
         "SITE_NAME": "${TABLEAU_SITE_NAME:-}",
         "AUTH": "pat",
         "PAT_NAME": "${TABLEAU_PAT_NAME:-}",
-        "PAT_VALUE": "${TABLEAU_PAT_VALUE:-}"
+        "PAT_VALUE": "${TABLEAU_PAT_VALUE:-}",
+        "INCLUDE_TOOLS": "search-content,list-views,list-datasources,get-datasource-metadata,query-datasource,get-view-data,get-view-image"
       }
     },
     "tableau-powerpoint": {

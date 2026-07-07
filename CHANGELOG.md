@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.3.0 (2026-07-07)
+
+### Plugin
+- **Restricted the official Tableau server's tool surface.** `.mcp.json` now
+  sets `INCLUDE_TOOLS` on the `tableau` server so it exposes only the seven
+  tools the PowerPoint workflow uses: `search-content`, `list-views`,
+  `list-datasources`, `get-datasource-metadata`, `query-datasource`,
+  `get-view-data`, `get-view-image`. Admin, Pulse, and destructive tools
+  (e.g. `delete-datasource`) are no longer exposed to the model.
+
+### Credentials placeholder
+- **`.claude/settings.json` now ships in the repo** with dummy values — clone,
+  paste in your `TABLEAU_*` values, launch `claude` in the repo root, and both
+  servers start (the root `.mcp.json` doubles as a project-scoped MCP config).
+  `.gitignore` narrowed from `.claude/` to `.claude/*` + `!.claude/settings.json`
+  so personal files (`settings.local.json`) stay private.
+- Removed `example_output.pptx` from the working tree (already untracked).
+
+### Docs
+- README: new **"Where to set the variables"** section — user-level
+  `~/.claude/settings.json` for installed-plugin use, the shipped project-level
+  placeholder for repo testing, a don't-commit-your-PAT warning
+  (`git update-index --skip-worktree`), OS-level alternatives and their
+  caveats, value gotchas (bare server URL, site content-URL vs display name,
+  empty for Default site), restart requirement, and how to verify/diagnose a 401.
+- README: new **"Tool surface"** section documenting the `INCLUDE_TOOLS`
+  restriction and how to lift it.
+- README: new **"Test end-to-end from this repo"** section (project-scoped
+  servers vs installed-plugin testing).
+
 ## 0.2.0 — vs. the scaffold (2026-07-06)
 
 Resolves PRD Open Questions Q1–Q3 and replaces the scaffold's example tools
