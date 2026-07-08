@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   downloadWorkbookXml,
+  filterPublishedDatasources,
   getView,
   getWorkbook,
   listWorkbookDatasources,
@@ -50,8 +51,11 @@ export function registerGetDashboardStructure(server: McpServer) {
         "  - `chartTypeHint` — the concrete chart type Tableau would render, with \"automatic\" resolved " +
         "server-side. Prefer this over markType.\n" +
         '  - `tier` — 1: sheet is published as its own view (recipe = get-view-data); 2: upstream ' +
-        "datasource LUID known (recipe = query-datasource); 3: self-contained extract (recipe = null; " +
-        "crop the dashboard screenshot to the zone instead).\n" +
+        "PUBLISHED datasource LUID known (recipe = query-datasource); 3: no queryable data — the sheet " +
+        "is not published as a view and its datasource is embedded in the workbook or self-contained " +
+        "(recipe = null; crop the dashboard screenshot to the zone instead). Embedded datasources are " +
+        "detected up front and never emitted as tier-2 recipes, because VizQL Data Service rejects " +
+        "their ids at query time.\n" +
         '  - `recipeStatus` — "executable" (run recipe verbatim), "requires_workbook_context" (calc ' +
         "references a parameter; try once, fall back to a cropped screenshot), or \"no_data_access\".\n\n" +
         "On failure the error message carries a `fallback` hint (e.g. switch to get-view-image + " +
@@ -67,11 +71,16 @@ export function registerGetDashboardStructure(server: McpServer) {
           `View ${viewId} has no workbook reference. fallback: use get-view-image + query-datasource.`,
         );
       }
-      const [workbook, wbViews, wbDatasources] = await Promise.all([
+      const [workbook, wbViews, wbConnections] = await Promise.all([
         getWorkbook(workbookId),
         listWorkbookViews(workbookId).catch(() => []),
         listWorkbookDatasources(workbookId).catch(() => []),
       ]);
+      // Embedded workbook datasources also appear in the connections list, but
+      // VDS rejects their ids at query time — only PUBLISHED datasources may
+      // back a tier-2 recipe. Sheets whose only datasource is embedded fall
+      // through to tier 3 / no_data_access (image fallback) instead.
+      const wbDatasources = await filterPublishedDatasources(wbConnections).catch(() => []);
 
       // 2. Download + parse the .twb.
       let twb;

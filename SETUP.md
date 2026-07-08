@@ -11,8 +11,9 @@ npm install
 npm test                 # build + offline smoke test (no live site needed)
 ```
 
-End-to-end: fill in `.claude/settings.json`, launch `claude` in the repo root,
-export a view, then verify the deck has native charts:
+End-to-end: install from a local marketplace and fill in the configuration
+dialog (README § Test end-to-end from this repo), export a view, then verify
+the deck has native charts:
 
 ```bash
 unzip -l <deck>.pptx | grep charts     # expect ppt/charts/chart1.xml
@@ -22,7 +23,9 @@ To test the *installed-plugin* path before publishing, point `.mcp.json`'s
 `tableau-powerpoint` entry at the local build
 (`"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/server/dist/index.js"]`),
 then `claude plugin validate .` and install from a local marketplace.
-Revert to the `npx ...@latest` form before publishing.
+Revert to the pinned `npx -y @wjsutton/tableau-powerpoint-tools@^0.3.0` form
+before publishing — and publish the npm version **first**, or the pin cannot
+resolve.
 
 > ⚠️ Known quirk: in some Claude Code versions `claude --plugin-dir .` does
 > **not** start bundled MCP servers — only a real `claude plugin install`

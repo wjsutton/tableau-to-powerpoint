@@ -13,7 +13,8 @@ This repo is **three things in one**:
 
 The plugin runs the **official Tableau MCP server** (`@tableau/mcp-server`) for
 data access, *alongside* the companion server in this repo. Nothing is forked —
-you always get Tableau's latest tools via `npx ...@latest`, with the companion
+both servers install from npm at launch (pinned to their current major, so you
+get Tableau's updates without surprise breaking changes), with the companion
 tools layered on top.
 
 ## How it works
@@ -22,7 +23,7 @@ tools layered on top.
 ┌────────────────────────── Claude plugin: tableau-to-powerpoint ──────────────────────────┐
 │                                                                                          │
 │  MCP server "tableau-powerpoint"      MCP server "tableau"       skill: tableau-to-powerpoint │
-│  @wjsutton/tableau-powerpoint-tools   @tableau/mcp-server@latest (workflow + pptx scripts)│
+│  @wjsutton/tableau-powerpoint-tools   @tableau/mcp-server@^2   (workflow + pptx scripts)  │
 │  resolve-view-url                     (official, unforked)                                │
 │  get-dashboard-structure                                                                  │
 │        │ resolve URL, plan sheets ───────► fetch data ───────► draw native, editable chart│
@@ -43,74 +44,118 @@ tools layered on top.
 Generation dependencies (either one is enough): `pip install python-pptx`
 (preferred) or `npm install pptxgenjs` for `skills/tableau-to-powerpoint/scripts/generate-pptx.js`.
 
-## Install (Claude)
+## Install
+
+### Prerequisites
+
+- **Node.js 18+** on your PATH — both MCP servers run via `npx`.
+- **A Tableau Personal Access Token** — create one in Tableau under
+  *My Account Settings > Personal Access Tokens*. Copy the secret when it's
+  shown; it appears only once.
+- **VizQL Data Service + Metadata API enabled** on your Tableau site (needed
+  for `query-datasource`; a site admin can check this in site settings).
+- For deck generation, either `pip install python-pptx` (preferred) or
+  `npm install pptxgenjs`.
+
+### Claude Code
 
 ```text
 /plugin marketplace add wjsutton/tableau-to-powerpoint
 /plugin install tableau-to-powerpoint@tableau-to-powerpoint
 ```
 
-The plugin's `.mcp.json` ships configured for **PAT** authentication (the most
-common case) — set these environment variables and you're done:
+Enabling the plugin opens a **configuration dialog** — fill in the four fields
+and you're done. No environment variables, no file editing, no restart beyond
+the install itself:
 
-| Variable             | Example                                |
-|----------------------|----------------------------------------|
-| `TABLEAU_SERVER`     | `https://your-site.online.tableau.com` |
-| `TABLEAU_SITE_NAME`  | `yourSiteName`                         |
-| `TABLEAU_PAT_NAME`   | `my-pat`                               |
-| `TABLEAU_PAT_VALUE`  | `••••••••`                             |
+| Field | What to enter |
+|---|---|
+| Tableau Server URL | The bare server address, e.g. `https://your-pod.online.tableau.com` — no `/#/site/...` path, no trailing slash |
+| Site name | The segment after `/site/` in your browser's address bar. **Leave blank** for a Tableau Server *Default* site |
+| Personal access token name | The name you gave the PAT |
+| Personal access token value | The secret shown once at creation (input is masked) |
+
+To verify, ask Claude to *"test my Tableau connection"* — the companion
+server's `test-connection` tool signs in and reports the server version and
+authenticated user, or tells you exactly what to fix.
+
+### Cowork / Claude desktop
+
+Install the plugin via **Settings > Capabilities**, then fill in the same
+configuration dialog when prompted.
+
+### Changing values later (e.g. a renewed PAT)
+
+PATs expire after ~15 days of inactivity. When that happens, create a new
+token in Tableau, then open `/plugin` → *tableau-to-powerpoint* → *Configure*
+and paste the new value. Run `/reload-plugins` (or restart Claude Code) so the
+MCP servers pick up the change, then ask Claude to *"test my Tableau
+connection"*.
+
+> **Version note:** the configuration dialog needs a Claude Code version with
+> plugin `userConfig` support (verified working on 2.1.202; the exact minimum
+> is not documented). If no dialog appears on install, run `claude update`.
+
+**Where values are stored:** the PAT secret goes to your OS keychain (or
+`~/.claude/.credentials.json` where no keychain exists) — never to
+`settings.json` or any plaintext plugin file. The three non-sensitive fields
+live under `pluginConfigs` in `settings.json`.
+
+Optional: set the `TABLEAU_PPTX_OUTPUT_DIR` environment variable to control
+where decks are saved (default `<home>/tableau-to-powerpoint`).
 
 Not using PATs? See [Authentication](#authentication) below — both servers
-support Connected Apps (Direct Trust) and Unified Access Tokens too.
+also support Connected Apps (Direct Trust) and Unified Access Tokens via
+environment variables.
 
-Optional: `TABLEAU_PPTX_OUTPUT_DIR` to control where decks are saved
-(default `<home>/tableau-to-powerpoint`).
+### Where credentials must live, per client (env-var setups)
 
-### Where to set the variables
+**Short answer: use the configuration dialog above.** It is the only method
+that works on every client for **both** MCP servers. Environment variables
+still work, but *where* they take effect differs by client — this was a real
+stumbling block, so the table below records what was actually verified
+(2026-07-07, plugin ≥ 0.3.0):
 
-The plugin's `.mcp.json` expands `${TABLEAU_*}` from the environment **Claude
-Code launches with**. Two good homes, both using the same `env` block:
+| Client | `env` block in `~/.claude/settings.json` | OS-level env vars (`setx` / System Properties) | Configuration dialog |
+|---|---|---|---|
+| **Claude Code CLI** | ✅ works (restart the CLI after changing) | ✅ works | ✅ |
+| **Desktop app / Cowork (Windows)** | ❌ not applied to plugin MCP servers (confirmed by live probe) | ⚠️ partial — see below | ✅ **recommended** |
+| **Desktop app (macOS)** | ❌ same as above | ❌ shell-profile `export`s never reach GUI apps | ✅ **recommended** |
 
-- **User-level** (recommended for installed-plugin use): `~/.claude/settings.json`
-  — applies to every project, identical across the CLI, the desktop app, and
-  Cowork.
-- **Project-level**: `<your project>/.claude/settings.json` — applies only when
-  Claude Code runs in that project. This repo ships a ready-made placeholder at
-  [`.claude/settings.json`](.claude/settings.json) — paste in your values and
-  you can test the servers from a clone of this repo immediately.
+The four variables, when you do use them:
 
-```json
-{
-  "env": {
-    "TABLEAU_SERVER": "https://your-site.online.tableau.com",
-    "TABLEAU_SITE_NAME": "yourSiteName",
-    "TABLEAU_PAT_NAME": "my-pat",
-    "TABLEAU_PAT_VALUE": "..."
-  }
-}
-```
+| Variable | Example | Gotchas |
+|---|---|---|
+| `TABLEAU_SERVER` | `https://your-pod.online.tableau.com` | Bare URL — no `/#/site/...` path, no trailing slash |
+| `TABLEAU_SITE_NAME` | `yourSiteContentUrl` | The segment after `/site/` in the browser URL; **empty** for a Server *Default* site |
+| `TABLEAU_PAT_NAME` | `my-pat` | |
+| `TABLEAU_PAT_VALUE` | `••••••••` | PATs expire after ~15 days of inactivity |
 
-> ⚠️ If you fill in the **tracked** placeholder in a clone of this repo, don't
-> commit your credentials: run
-> `git update-index --skip-worktree .claude/settings.json` after editing, or
-> move your values to `.claude/settings.local.json` (gitignored) instead.
+**Why "partial" on the Windows desktop app:** the desktop/Cowork plugin runner
+does not expand the `${TABLEAU_*}` references inside a plugin's MCP config
+(verified live — the server received the literal `${TABLEAU_SERVER}` string).
+The **companion** server (≥ 0.3.0) survives this: it detects the unexpanded
+placeholder and reads `TABLEAU_*` directly from its process environment, so
+OS-level vars + a **full app restart** (quit from the system tray too) get
+`resolve-view-url` / `get-dashboard-structure` / `test-connection` working.
+The **official `@tableau/mcp-server` does not** have that fallback — with
+env-vars-only on desktop/Cowork it will not start, and data fetching breaks.
+The dialog is the fix, not more env vars.
 
-OS-level user variables (Windows `setx`, or `export` in your shell profile on
-macOS/Linux) also work for the CLI — but note that GUI-launched apps don't read
-shell profiles on macOS, so desktop-app users should prefer `settings.json`.
+On the **CLI**, expansion is documented and works — but note that if a
+referenced variable is unset (no `:-` default), Claude Code refuses to parse
+the config and the server won't start at all; that is what a silently
+"missing" tableau server usually means.
 
-Value gotchas:
+**Precedence** when both the dialog and env vars are set (companion server,
+first non-empty wins): explicit `SERVER`/`SITE_NAME`/`PAT_NAME`/`PAT_VALUE` →
+`TABLEAU_*` → the dialog's `CLAUDE_PLUGIN_OPTION_TABLEAU_*` export. An empty
+value falls through, except *Site name*, where empty is meaningful (Default
+site).
 
-- `TABLEAU_SERVER` is the bare `https://` URL — no `/#/site/...` path.
-- `TABLEAU_SITE_NAME` is the site's **content URL** (the segment after `/site/`
-  in your browser's address bar). Leave it empty for a Tableau Server
-  **Default** site.
-- After changing variables, **fully restart Claude Code** — MCP servers are
-  spawned at startup with a snapshot of the environment.
-
-To verify: run `/mcp` and check both servers are connected, or just ask Claude
-to list views on your site. A `401` later usually means the PAT expired
-(~15 days of inactivity) — regenerate it and update `TABLEAU_PAT_VALUE`.
+**Verify after any change:** restart the client fully, then ask Claude to
+*"test my Tableau connection"* — the reply names exactly which value is wrong
+(server URL, site name, or an expired PAT).
 
 ### Tool surface
 
@@ -138,8 +183,9 @@ Claude plugin, edit `.mcp.json`; for other clients, your client's MCP config).
 ### PAT — Personal Access Token (default, shipped config)
 
 You have a [Personal Access Token](https://help.tableau.com/current/server/en-us/security_personal_access_tokens.htm).
-This is what the bundled `.mcp.json` uses — just set the `TABLEAU_*` variables
-from the install table above. Equivalent explicit block:
+This is what the plugin's configuration dialog collects — install the plugin
+and fill in the dialog (see [Install](#install)); no env vars needed.
+For non-plugin MCP clients, the equivalent explicit block:
 
 ```json
 "env": {
@@ -220,12 +266,12 @@ a `"servers"` key). The example uses PAT — swap in a [Direct Trust or UAT env 
   "mcpServers": {
     "tableau": {
       "command": "npx",
-      "args": ["-y", "@tableau/mcp-server@latest"],
+      "args": ["-y", "@tableau/mcp-server@^2"],
       "env": { "SERVER": "...", "SITE_NAME": "...", "AUTH": "pat", "PAT_NAME": "...", "PAT_VALUE": "..." }
     },
     "tableau-powerpoint": {
       "command": "npx",
-      "args": ["-y", "@wjsutton/tableau-powerpoint-tools@latest"],
+      "args": ["-y", "@wjsutton/tableau-powerpoint-tools@^0.3.0"],
       "env": { "SERVER": "...", "SITE_NAME": "...", "AUTH": "pat", "PAT_NAME": "...", "PAT_VALUE": "..." }
     }
   }
@@ -247,19 +293,26 @@ npm start          # run the server on stdio (for manual testing)
 
 ### Test end-to-end from this repo
 
-The repo root's `.mcp.json` doubles as a project-scoped MCP config, so you can
-exercise both servers without installing the plugin:
+The full flow (both servers + dialog) is best tested through the plugin path:
+add the repo as a local marketplace and install from it —
 
-1. Fill in [`.claude/settings.json`](.claude/settings.json) with your server,
-   site, and PAT (see the credential warning above).
-2. Launch `claude` in the repo root — both servers start with the env expanded
-   from the project settings.
-3. Ask Claude to export a view, e.g.
-   *"turn https://your-server/#/site/YourSite/views/Wb/View into a deck"*.
+```text
+/plugin marketplace add <path-to-your-clone>
+/plugin install tableau-to-powerpoint@tableau-to-powerpoint
+```
 
-To test the *installed plugin* path instead, add the repo as a local
-marketplace and install from it (`/plugin marketplace add <path-to-repo>`),
-with the credentials in your **user** `~/.claude/settings.json`.
+— then fill in the configuration dialog and ask Claude to *"test my Tableau
+connection"*, followed by exporting a view, e.g.
+*"turn https://your-server/#/site/YourSite/views/Wb/View into a deck"*.
+
+The repo root's `.mcp.json` also doubles as a project-scoped MCP config, which
+exercises the **companion server only** without installing the plugin: put
+`TABLEAU_*` values in an `env` block in `.claude/settings.local.json`
+(gitignored) and launch `claude` in the repo root. The companion server picks
+them up via its env-var fallback chain; the official `tableau` server won't
+start this way, because outside a plugin the `${user_config.*}` placeholders in
+`.mcp.json` never expand — that's expected, use the plugin path for full-flow
+testing.
 
 Add a new tool by dropping a file in `server/src/tools/` and registering it in
 `server/src/index.ts` (one-tool-per-file, mirroring the official server's layout).

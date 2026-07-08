@@ -56,7 +56,7 @@ if (!existsSync(serverEntry)) {
 
   const { tools } = await client.listTools();
   const names = tools.map((t) => t.name).sort();
-  const expected = ["get-dashboard-structure", "resolve-view-url"];
+  const expected = ["get-dashboard-structure", "resolve-view-url", "test-connection"];
   if (JSON.stringify(names) !== JSON.stringify(expected)) {
     fail(`expected tools ${expected.join(", ")} — got ${names.join(", ")}`);
   }
@@ -110,6 +110,38 @@ const twb = parseTwb(readFileSync(join(here, "fixtures", "sample.twb"), "utf8"))
   if (dash.filters.length !== 1 || dash.filters[0].field !== "none:Region:nk".replace(/.*/, dash.filters[0].field))
     ok(`dashboard filter zones: ${JSON.stringify(dash.filters)}`);
   ok("dashboard zones, title, text zones, and zone units parsed");
+}
+
+// Entity-heavy workbooks (regression: real .twb files carry thousands of
+// standard XML escapes in formulas; the parser's boolean processEntities
+// default capped total expansions at 1000 and rejected them).
+{
+  const cols = Array.from({ length: 1500 }, (_, i) =>
+    `<column name="[Calculation_${i}]" caption="Calc ${i}" datatype="real" role="measure" type="quantitative">` +
+    `<calculation class="tableau" formula="IIF([Sales] &gt; 0, &quot;pos&quot;, &quot;neg&quot;) + &apos;x&apos; &amp; &lt;" />` +
+    `</column>`,
+  ).join("");
+  const bigTwb =
+    `<?xml version='1.0' encoding='utf-8' ?><workbook version="18.1">` +
+    `<datasources><datasource name="ds1" caption="Big DS">${cols}</datasource></datasources>` +
+    `<worksheets/><dashboards/></workbook>`;
+  let big;
+  try {
+    big = parseTwb(bigTwb);
+  } catch (e) {
+    fail(`entity-heavy workbook (>1000 escapes) must parse: ${e.message}`);
+  }
+  const calc = big.calcs.get("[Calculation_0]");
+  if (!calc || !calc.formula.includes(`"pos"`))
+    fail(`escaped entities not decoded in formulas: ${JSON.stringify(calc)}`);
+
+  // Genuinely unparseable input still fails with the TWB_PARSE_ERROR contract.
+  let threw = false;
+  try { parseTwb("<workbook><unclosed"); } catch (e) {
+    threw = /TWB_PARSE_ERROR/.test(e.message);
+  }
+  if (!threw) fail("malformed XML must still raise TWB_PARSE_ERROR");
+  ok("entity-heavy workbook (6000+ escapes) parses; malformed XML still raises TWB_PARSE_ERROR");
 }
 
 // Calculated-field resolution

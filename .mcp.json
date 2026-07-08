@@ -2,25 +2,25 @@
   "mcpServers": {
     "tableau": {
       "command": "npx",
-      "args": ["-y", "@tableau/mcp-server@latest"],
+      "args": ["-y", "@tableau/mcp-server@^2"],
       "env": {
-        "SERVER": "${TABLEAU_SERVER}",
-        "SITE_NAME": "${TABLEAU_SITE_NAME:-}",
+        "SERVER": "${user_config.tableau_server}",
+        "SITE_NAME": "${user_config.tableau_site_name}",
         "AUTH": "pat",
-        "PAT_NAME": "${TABLEAU_PAT_NAME:-}",
-        "PAT_VALUE": "${TABLEAU_PAT_VALUE:-}",
+        "PAT_NAME": "${user_config.tableau_pat_name}",
+        "PAT_VALUE": "${user_config.tableau_pat_value}",
         "INCLUDE_TOOLS": "search-content,list-views,list-datasources,get-datasource-metadata,query-datasource,get-view-data,get-view-image"
       }
     },
     "tableau-powerpoint": {
       "command": "npx",
-      "args": ["-y", "@wjsutton/tableau-powerpoint-tools@latest"],
+      "args": ["-y", "@wjsutton/tableau-powerpoint-tools@^0.3.0"],
       "env": {
-        "SERVER": "${TABLEAU_SERVER}",
-        "SITE_NAME": "${TABLEAU_SITE_NAME:-}",
+        "SERVER": "${user_config.tableau_server}",
+        "SITE_NAME": "${user_config.tableau_site_name}",
         "AUTH": "pat",
-        "PAT_NAME": "${TABLEAU_PAT_NAME:-}",
-        "PAT_VALUE": "${TABLEAU_PAT_VALUE:-}"
+        "PAT_NAME": "${user_config.tableau_pat_name}",
+        "PAT_VALUE": "${user_config.tableau_pat_value}"
       }
     }
   }

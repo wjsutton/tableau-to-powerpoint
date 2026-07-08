@@ -1,9 +1,9 @@
 /**
- * Minimal Tableau REST API client — just enough for the two tools this server
- * ships (resolve-view-url, get-dashboard-structure). Credentials come from the
- * same env vars the official Tableau MCP server uses (interpolated into the
- * plugin's .mcp.json from the user's TABLEAU_* environment):
- *   SERVER, SITE_NAME, PAT_NAME, PAT_VALUE
+ * Minimal Tableau REST API client — just enough for the tools this server
+ * ships (resolve-view-url, get-dashboard-structure, test-connection).
+ * Connection values (SERVER, SITE_NAME, PAT_NAME, PAT_VALUE) resolve through
+ * the fallback chain in ./config.js — plugin userConfig dialog values, legacy
+ * TABLEAU_* env vars, or a direct env block all work.
  *
  * Uses the global fetch available in Node >= 18. No external HTTP dependency.
  * Never writes to stdout (stdio transport owns it) — diagnostics go to stderr.
@@ -11,19 +11,12 @@
 
 import { inflateRawSync } from "node:zlib";
 import { buildSignInCredentials } from "./auth.js";
-
-function requireEnv(name: string): string {
-  const v = process.env[name];
-  if (!v || v.trim().length === 0) {
-    throw new Error(
-      `Missing env var ${name}. The tableau-powerpoint server always needs SERVER and SITE_NAME, ` +
-        `plus the credentials for its AUTH method (default: pat → PAT_NAME + PAT_VALUE; also ` +
-        `supported: direct-trust, uat). Set the TABLEAU_* variables in your environment; the ` +
-        `plugin's .mcp.json maps them through.`,
-    );
-  }
-  return v.trim();
-}
+import {
+  classifyNetworkError,
+  classifySignInFailure,
+  getConnectionConfig,
+  redactSecrets,
+} from "./config.js";
 
 export interface Session {
   server: string;
@@ -31,6 +24,12 @@ export interface Session {
   token: string;
   siteId: string;
   siteContentUrl: string;
+  /** Tableau product version from serverinfo (e.g. "2024.2.3"), when available. */
+  serverVersion: string | null;
+  /** LUID of the signed-in user, from the sign-in response. */
+  userId: string | null;
+  /** Non-fatal config normalization notes (e.g. server URL was a full view URL). */
+  configWarnings: string[];
 }
 
 let cached: { session: Session; at: number } | null = null;
@@ -39,45 +38,52 @@ const SESSION_TTL_MS = 100 * 60 * 1000; // Tableau tokens last 120 min; refresh 
 /**
  * Discover a usable REST API version, then sign in with the configured AUTH
  * method (pat → PAT credentials; direct-trust / uat → a freshly signed JWT).
+ * Pass forceRefresh to bypass the session cache (test-connection does).
  */
-export async function signIn(): Promise<Session> {
-  if (cached && Date.now() - cached.at < SESSION_TTL_MS) return cached.session;
+export async function signIn(forceRefresh = false): Promise<Session> {
+  if (!forceRefresh && cached && Date.now() - cached.at < SESSION_TTL_MS) return cached.session;
 
-  const server = requireEnv("SERVER").replace(/\/+$/, "");
-  const site = requireEnv("SITE_NAME");
+  const { server, siteName: site, warnings } = getConnectionConfig();
+  for (const w of warnings) console.error(`[tableau-powerpoint-tools] ${w}`);
+
+  // buildSignInCredentials throws the missing-config / auth-method errors —
+  // resolve it BEFORE any network call so "not configured" beats "unreachable".
+  const credentials = buildSignInCredentials();
 
   // serverinfo is available on a low, always-present version and tells us the
   // highest REST API version this server supports.
   let apiVer = "3.4";
+  let serverVersion: string | null = null;
   try {
     const info = await fetch(`${server}/api/3.4/serverinfo`, {
       headers: { Accept: "application/json" },
     }).then((r) => r.json() as Promise<any>);
     if (info?.serverInfo?.restApiVersion) apiVer = info.serverInfo.restApiVersion;
+    serverVersion = info?.serverInfo?.productVersion?.value ?? null;
   } catch {
-    // fall back to 3.4
+    // fall back to 3.4; a truly unreachable server is classified below.
   }
 
-  const res = await fetch(`${server}/api/${apiVer}/auth/signin`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      credentials: {
-        ...buildSignInCredentials(),
-        site: { contentUrl: site },
-      },
-    }),
-  });
-  const body = (await res.json()) as any;
+  let res: Response;
+  try {
+    res = await fetch(`${server}/api/${apiVer}/auth/signin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        credentials: {
+          ...credentials,
+          site: { contentUrl: site },
+        },
+      }),
+    });
+  } catch (err) {
+    throw classifyNetworkError(err, server);
+  }
+  const body = (await res.json().catch(() => ({}))) as any;
   const token = body?.credentials?.token;
   const siteId = body?.credentials?.site?.id;
   if (!res.ok || !token || !siteId) {
-    throw new Error(
-      `Tableau sign-in failed (${res.status}). Check SERVER/SITE_NAME and the credentials for ` +
-        `your AUTH method (pat: PAT_NAME/PAT_VALUE; direct-trust: Connected App vars + a ` +
-        `Connected App that is enabled on the site; uat: UAT_* vars). ` +
-        `Response: ${JSON.stringify(body).slice(0, 300)}`,
-    );
+    throw classifySignInFailure({ status: res.status, body, server, siteName: site });
   }
   const session: Session = {
     server,
@@ -85,6 +91,9 @@ export async function signIn(): Promise<Session> {
     token,
     siteId,
     siteContentUrl: body?.credentials?.site?.contentUrl ?? site,
+    serverVersion,
+    userId: body?.credentials?.user?.id ?? null,
+    configWarnings: warnings,
   };
   cached = { session, at: Date.now() };
   return session;
@@ -101,7 +110,7 @@ export async function restGet(pathAndQuery: string): Promise<any> {
   if (!res.ok) {
     const detail = body?.error?.detail ?? body?.error?.summary ?? "";
     const err = new Error(
-      `Tableau REST GET ${pathAndQuery} failed (${res.status})${detail ? `: ${detail}` : ""}`,
+      redactSecrets(`Tableau REST GET ${pathAndQuery} failed (${res.status})${detail ? `: ${detail}` : ""}`),
     );
     (err as any).status = res.status;
     throw err;
@@ -197,8 +206,13 @@ export interface RestDatasourceRef {
 }
 
 /**
- * Published datasources this workbook connects to. Used to attach an
+ * Datasources this workbook connects to. Used to attach an
  * `upstreamDatasource.luid` to each sheet (tier 2 recipes).
+ *
+ * NOTE: workbooks/{id}/connections returns a datasource id even for EMBEDDED
+ * datasources, which the VizQL Data Service rejects at query time (404950
+ * "$embedded$_..."). Filter with filterPublishedDatasources() before treating
+ * an id as VDS-queryable.
  */
 export async function listWorkbookDatasources(workbookId: string): Promise<RestDatasourceRef[]> {
   const body = await restGet(`workbooks/${workbookId}/connections`);
@@ -210,6 +224,43 @@ export async function listWorkbookDatasources(workbookId: string): Promise<RestD
     if (ds?.id && !seen.has(ds.id)) seen.set(ds.id, { id: ds.id, name: ds.name ?? "" });
   }
   return [...seen.values()];
+}
+
+/**
+ * True when the id refers to a PUBLISHED datasource on the site — the only
+ * kind query-datasource (VizQL Data Service) accepts.
+ *
+ * Embedded workbook datasources can still have a REST-visible datasource
+ * object (confirmed live on Tableau Server 2025.3): GET datasources/{id}
+ * returns 200 but with `contentUrl: "$embedded$_..."` and
+ * `parentType: "Workbook"` — VDS then rejects the id with 404950. Treat
+ * either marker as not-published. Ids that 404/403 outright are also out;
+ * a 403 means this user can't query it either way.
+ */
+export async function isPublishedDatasource(datasourceId: string): Promise<boolean> {
+  let body: any;
+  try {
+    body = await restGet(`datasources/${datasourceId}`);
+  } catch (err) {
+    const status = (err as any)?.status;
+    if (status === 404 || status === 403) return false;
+    throw err; // auth/network failures should surface, not silently downgrade
+  }
+  const ds = body?.datasource;
+  if (!ds) return false;
+  if (typeof ds.contentUrl === "string" && ds.contentUrl.startsWith("$embedded$")) return false;
+  if (ds.parentType === "Workbook") return false;
+  return true;
+}
+
+/** Keep only the datasources that are published (and thus VDS-queryable). */
+export async function filterPublishedDatasources(
+  datasources: RestDatasourceRef[],
+): Promise<RestDatasourceRef[]> {
+  const flags = await Promise.all(
+    datasources.map((ds) => isPublishedDatasource(ds.id).catch(() => false)),
+  );
+  return datasources.filter((_, i) => flags[i]);
 }
 
 // ---------------------------------------------------------------------------

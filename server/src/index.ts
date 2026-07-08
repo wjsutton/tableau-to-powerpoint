@@ -19,16 +19,18 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 
 import { registerResolveViewUrl } from "./tools/resolveViewUrl.js";
 import { registerGetDashboardStructure } from "./tools/getDashboardStructure.js";
+import { registerTestConnection } from "./tools/testConnection.js";
 
 const server = new McpServer({
   name: "tableau-powerpoint-tools",
-  version: "0.2.0",
+  version: "0.3.0",
 });
 
 // Register each tool. Add new tools by creating a file in ./tools and
 // registering it here — same one-tool-per-file pattern the official server uses.
 registerResolveViewUrl(server);
 registerGetDashboardStructure(server);
+registerTestConnection(server);
 
 async function main() {
   const transport = new StdioServerTransport();

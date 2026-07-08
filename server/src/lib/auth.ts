@@ -22,6 +22,7 @@
 
 import { createHmac, createPrivateKey, createSign, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { ConfigError, MISSING_CONFIG_MESSAGE, resolveValue } from "./config.js";
 
 /**
  * JWT scopes covering everything this server calls: REST content reads
@@ -135,11 +136,17 @@ export function buildSignInCredentials(): SignInCredentials {
   const auth = (env("TABLEAU_POWERPOINT_AUTH") ?? env("AUTH") ?? "pat").toLowerCase();
 
   switch (auth) {
-    case "pat":
+    case "pat": {
+      // PAT credentials resolve through the userConfig/env fallback chain
+      // (see config.ts); missing values get the user-directed configure hint.
+      const patName = resolveValue("PAT_NAME");
+      const patValue = resolveValue("PAT_VALUE");
+      if (!patName || !patValue) throw new ConfigError(MISSING_CONFIG_MESSAGE);
       return {
-        personalAccessTokenName: requireEnv("PAT_NAME", "AUTH=pat (the default)"),
-        personalAccessTokenSecret: requireEnv("PAT_VALUE", "AUTH=pat (the default)"),
+        personalAccessTokenName: patName,
+        personalAccessTokenSecret: patValue,
       };
+    }
     case "direct-trust":
       return { jwt: buildDirectTrustJwt() };
     case "uat":

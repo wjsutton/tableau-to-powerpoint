@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.wjsutton/tableau-powerpoint-tools",
-  "description": "Companion MCP server for Tableau-to-PowerPoint workflows: resolve-view-url and get-dashboard-structure, alongside the official Tableau MCP server.",
+  "description": "Companion MCP server for Tableau-to-PowerPoint workflows: resolve-view-url, get-dashboard-structure, and test-connection, alongside the official Tableau MCP server.",
   "repository": {
     "url": "https://github.com/wjsutton/tableau-to-powerpoint",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@wjsutton/tableau-powerpoint-tools",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       }

@@ -106,7 +106,18 @@ const parser = new XMLParser({
   parseTagValue: false,
   trimValues: false,
   ignoreDeclaration: true,
-  processEntities: true,
+  processEntities: {
+    enabled: true,
+    // fast-xml-parser counts every STANDARD escape (&quot; &lt; &gt; &amp;)
+    // toward maxTotalExpansions, and the boolean `true` form caps it at 1000.
+    // Real .twb files carry thousands of escapes inside calculation formulas,
+    // so that cap rejects ordinary workbooks. Raise only the total count;
+    // billion-laughs protection stays intact via maxExpandedLength (caps
+    // DOCTYPE-entity expansion size) — and .twb files define no DOCTYPE
+    // entities in the first place.
+    maxTotalExpansions: 1_000_000,
+    maxExpandedLength: 100_000,
+  },
 });
 
 function asArray<T>(v: T | T[] | undefined | null): T[] {

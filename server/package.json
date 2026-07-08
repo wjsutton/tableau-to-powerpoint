@@ -1,7 +1,7 @@
 {
   "name": "@wjsutton/tableau-powerpoint-tools",
-  "version": "0.2.0",
-  "description": "Companion MCP server for Tableau-to-PowerPoint workflows: resolve-view-url and get-dashboard-structure, alongside the official Tableau MCP server.",
+  "version": "0.3.0",
+  "description": "Companion MCP server for Tableau-to-PowerPoint workflows: resolve-view-url, get-dashboard-structure, and test-connection, alongside the official Tableau MCP server.",
   "license": "Apache-2.0",
   "author": "Will Sutton",
   "homepage": "https://github.com/wjsutton/tableau-to-powerpoint",
@@ -26,7 +26,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "dev": "tsc --watch",
-    "test": "npm run build && node test/smoke.mjs",
+    "test": "npm run build && node test/smoke.mjs && node test/config-and-connection.mjs",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

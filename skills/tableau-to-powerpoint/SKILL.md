@@ -95,6 +95,7 @@ For a 3-chart dashboard with calculated measures: **6 tool calls, ~12 s**.
 
 | Symptom | Action |
 |---|---|
+| Any Tableau call fails with an auth/sign-in/config error | Call `test-connection` first — it classifies the failure (bad URL, wrong site, expired PAT, not configured) and returns the exact fix to relay to the user |
 | Recipe returns thousands of daily rows for a monthly chart | Date-truncation patch missed — see [recipe-patching.md](references/recipe-patching.md) |
 | `recipeStatus: "no_data_access"` or recipe rejected by VDS | Crop screenshot to `sheet.zoneFraction`, ship as image tile |
 | `get-dashboard-structure` returns `XML_ENTITY_LIMIT` / `TWB_NOT_FOUND` | Read `fallback` field in error — switch to `get-view-image` + `query-datasource` |

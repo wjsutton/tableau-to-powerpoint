@@ -1,5 +1,85 @@
 # Changelog
 
+## 0.4.0 (2026-07-07)
+
+Public-ready credential setup: install → native configuration dialog → working
+connection, with no env vars, file edits, or extra restarts (PRD R1–R7).
+
+### Plugin
+- **`userConfig` configuration dialog** (`plugin.json`): four fields —
+  Tableau Server URL, Site name (blank = Default site), PAT name, PAT value
+  (`sensitive: true`, masked, stored in the OS keychain / credentials store,
+  never in `settings.json`). Requires a Claude Code version with plugin
+  `userConfig` support (verified on 2.1.202; exact minimum undocumented).
+- **`.mcp.json` now feeds both servers from the dialog** via
+  `${user_config.*}` substitution instead of `${TABLEAU_*}` env interpolation.
+- **npm versions pinned** to their current majors: `@tableau/mcp-server@^2`,
+  `@wjsutton/tableau-powerpoint-tools@^0.3.0` (previously `@latest`).
+- The tracked `.claude/settings.json` placeholder was emptied — its dummy
+  `TABLEAU_*` values would otherwise be picked up as real config by the new
+  fallback chain. Developer values belong in `.claude/settings.local.json`
+  (gitignored).
+
+### Server (`@wjsutton/tableau-powerpoint-tools` 0.2.0 → 0.3.0)
+- **Config fallback chain** (`lib/config.ts`): each of `SERVER` / `SITE_NAME` /
+  `PAT_NAME` / `PAT_VALUE` resolves from the direct env var, then the legacy
+  `TABLEAU_*` var, then Claude Code's `CLAUDE_PLUGIN_OPTION_TABLEAU_*` export
+  of the dialog values. Empty string = unset for SERVER/PAT vars; empty is a
+  VALID `SITE_NAME` (Default site — passed through as empty `contentUrl`).
+  Unexpanded `${...}` placeholders are treated as unset.
+- **Server-URL normalization**: trailing slashes stripped; a pasted full view
+  URL is reduced to its origin with a warning; missing scheme defaults to
+  https with a warning.
+- **Actionable errors**: missing config points at `/plugin` >
+  tableau-to-powerpoint > Configure; sign-in failures are classified —
+  expired/revoked PAT (with the ~15-day note), wrong site name (naming the
+  site tried), unreachable server (naming the URL tried), non-REST endpoint.
+- **`PAT_VALUE` redaction**: configured secrets are stripped from every error
+  message, including response bodies echoed by the server.
+- **New tool `test-connection`**: signs in via REST (bypassing the session
+  cache) and returns `{ serverUrl, siteName, serverVersion, authenticatedUser }`
+  or the classified error. The skill's troubleshooting tables now instruct
+  Claude to call it first on any auth failure.
+- **Fixed: entity-heavy workbooks no longer fail `get-dashboard-structure`.**
+  fast-xml-parser's boolean `processEntities: true` caps total entity
+  expansions at 1000 and counts every standard escape (`&quot;`, `&lt;`, …)
+  toward it — real workbooks carry thousands inside calculation formulas
+  (reproduced live: "Entity expansion limit exceeded: 8021 > 1000" on a
+  2-sheet dashboard). The parser now uses the object config with
+  `maxTotalExpansions: 1_000_000`; billion-laughs protection is retained via
+  `maxExpandedLength` (and `.twb` files define no DOCTYPE entities). A
+  regression fixture with 6000+ escapes is in the smoke test.
+- **Fixed: embedded datasources no longer produce doomed tier-2 recipes.**
+  `workbooks/{id}/connections` returns a datasource id even when the workbook's
+  datasource is embedded, and (confirmed live on Tableau Server 2025.3) the
+  datasource object can still be REST-visible — `GET datasources/{id}` returns
+  200 with `contentUrl: "$embedded$_..."` / `parentType: "Workbook"` — while
+  the VizQL Data Service rejects the id at query time (404950).
+  `get-dashboard-structure` now filters connection datasources through
+  `isPublishedDatasource()` (404/403, `$embedded$` contentUrl, or
+  Workbook parentType → not queryable), so affected sheets report
+  tier 3 / `no_data_access` and callers take the documented image fallback
+  instead of executing a recipe that always fails. Unit-tested against the
+  mock REST endpoint for all three shapes; verified live (TeamSales sheets now
+  downgrade to tier 3).
+- **Tests**: new `test/config-and-connection.mjs` — config-chain precedence and
+  fall-through, SITE_NAME empty-vs-absent, URL normalization, error
+  classification, and `test-connection` happy path + every failure class +
+  redaction against a mock Tableau REST endpoint.
+
+### Docs
+- README install section rewritten around the dialog flow (prerequisites,
+  Claude Code + Cowork steps, reconfigure flow, storage semantics, version
+  note); all `TABLEAU_*` env-var setup instructions removed in favour of one
+  "advanced" fallback-order note.
+
+### Release gate (manual steps remaining)
+- Publish `@wjsutton/tableau-powerpoint-tools@0.3.0` to npm **before** tagging
+  the plugin release (`.mcp.json` pins `^0.3.0`, which cannot resolve until
+  it's published).
+- Live-site integration checks per PRD §5 (fresh-profile install, reconfigure
+  flow, Cowork dialog, end-to-end export, secret-hygiene grep).
+
 ## 0.3.0 (2026-07-07)
 
 ### Plugin

@@ -1,6 +1,6 @@
 {
   "name": "tableau-to-powerpoint",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Turn Tableau dashboards and views into native, editable PowerPoint charts. Bundles the official Tableau MCP server with companion tools (resolve-view-url, get-dashboard-structure) and a workflow skill that generates the .pptx.",
   "author": {
     "name": "Will Sutton",
@@ -19,5 +19,32 @@
     "export"
   ],
   "skills": "./skills",
-  "mcpServers": "./.mcp.json"
+  "mcpServers": "./.mcp.json",
+  "userConfig": {
+    "tableau_server": {
+      "type": "string",
+      "title": "Tableau Server URL",
+      "description": "e.g. https://tableauserver.example.com (no trailing slash)",
+      "required": true
+    },
+    "tableau_site_name": {
+      "type": "string",
+      "title": "Site name",
+      "description": "The site's content URL segment. Leave blank for the Default site.",
+      "default": ""
+    },
+    "tableau_pat_name": {
+      "type": "string",
+      "title": "Personal access token name",
+      "description": "From My Account Settings > Personal Access Tokens in Tableau",
+      "required": true
+    },
+    "tableau_pat_value": {
+      "type": "string",
+      "title": "Personal access token value",
+      "description": "The token secret shown once at creation",
+      "sensitive": true,
+      "required": true
+    }
+  }
 }
